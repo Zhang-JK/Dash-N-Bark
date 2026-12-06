@@ -352,11 +352,18 @@ void BotRouter::startBgTask() {
     using namespace std::chrono;
 
     // Gateway liveness heartbeat. Fires on DPP's IO thread, proving the
-    // websocket pump is still draining events. If the gateway deadlocks or
-    // is stuck reconnecting, this timer stops firing and the watchdog
-    // restarts us (sending SIGUSR1 for a thread dump first).
-    pbot_->start_timer([](dpp::timer) {
-        writeHeartbeat(HEARTBEAT_GATEWAY_FILE);
+    // websocket pump is still draining events. If the gateway deadlocks, this
+    // timer stops firing and the watchdog restarts us (sending SIGUSR1 for a
+    // thread dump first). The timer keeps firing while no shard is connected
+    // (e.g. the startup get_gateway_bot request failed on DNS, which DPP
+    // never retries), so only beat when a shard is actually connected.
+    pbot_->start_timer([bot = pbot_.get()](dpp::timer) {
+        for (const auto& [id, shard] : bot->get_shards()) {
+            if (shard != nullptr && shard->is_connected()) {
+                writeHeartbeat(HEARTBEAT_GATEWAY_FILE);
+                return;
+            }
+        }
     }, GATEWAY_HEARTBEAT_SECS);
     // Emit one immediately so the file exists from t=0 — otherwise the
     // watchdog could trip during the first GATEWAY_HEARTBEAT_SECS seconds
