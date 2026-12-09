@@ -114,12 +114,13 @@ protected:
                 co_return false;
             }
             auto start = std::chrono::steady_clock::now();
-            const auto timeout = std::chrono::milliseconds(3000);
+            const auto timeout = std::chrono::milliseconds(10000);
             auto timed_sched = tool_interface_->getTimedScheduler();
             auto pool_sched = tool_interface_->getPoolScheduler();
             do {
                 vc_bot = pin_vc();
                 if (std::chrono::steady_clock::now() - start > timeout) {
+                    spdlog::warn("Timeout waiting for voice client to become ready, guild: {}", event.command.guild_id);
                     event.edit_original_response(dpp::message("Timeout waiting for voice client to become ready."));
                     co_return false;
                 }
