@@ -120,6 +120,7 @@ protected:
             do {
                 vc_bot = pin_vc();
                 if (std::chrono::steady_clock::now() - start > timeout) {
+                    spdlog::warn("Timeout waiting for voice client to become ready, guild: {}", event.command.guild_id);
                     event.edit_original_response(dpp::message("Timeout waiting for voice client to become ready."));
                     co_return false;
                 }
