@@ -21,9 +21,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          submodules: 'recursive'
+          # Top-level only. Nested checkout is a separate step so the dead
+          # Bitbucket pffft URL can be rewritten before git recurses into it.
+          submodules: true
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Checkout nested submodules
+        run: |
+          # bungee still records pffft as https://bitbucket.org/jpommier/pffft.git.
+          # That Bitbucket workspace was deactivated, so a recursive checkout
+          # 403s before the build starts. Upstream bungee now uses this mirror
+          # and still pins 02fe7715a5bf8bfd914681c53429600f94e0f536.
+          git config --global url."https://github.com/bungee-audio-stretch/pffft.git".insteadOf "https://bitbucket.org/jpommier/pffft.git"
+          git submodule update --init --recursive
 
       - name: Install system packages
         run: |
