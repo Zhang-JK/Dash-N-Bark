@@ -114,7 +114,7 @@ protected:
                 co_return false;
             }
             auto start = std::chrono::steady_clock::now();
-            const auto timeout = std::chrono::milliseconds(3000);
+            const auto timeout = std::chrono::milliseconds(10000);
             auto timed_sched = tool_interface_->getTimedScheduler();
             auto pool_sched = tool_interface_->getPoolScheduler();
             do {
