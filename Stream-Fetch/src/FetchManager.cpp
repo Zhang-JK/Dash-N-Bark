@@ -257,7 +257,8 @@ namespace StreamFetch {
         if (r.status_code != 200) {
             return {-4, error_code_and_msg[-4]};
         }
-        std::string audio_link;
+        // baseUrl first, then backupUrl mirrors; some mirrors (e.g. akamaized.net) reject us outright
+        std::vector<std::string> audio_links;
         try {
             auto j = nlohmann::json::parse(r.text);
             if (j.value("code", -100) != 0 || !j["data"]["dash"].contains("audio")) {
@@ -267,18 +268,33 @@ namespace StreamFetch {
             if (!audio.is_array() || audio.empty()) {
                 return {-3, error_code_and_msg[-3]};
             }
-            audio_link = audio[0].value("baseUrl", std::string());
+            auto base_url = audio[0].value("baseUrl", std::string());
+            if (!base_url.empty()) {
+                audio_links.push_back(base_url);
+            }
+            if (audio[0].contains("backupUrl") && audio[0]["backupUrl"].is_array()) {
+                for (const auto &u : audio[0]["backupUrl"]) {
+                    if (u.is_string()) {
+                        audio_links.push_back(u.get<std::string>());
+                    }
+                }
+            }
         } catch (const std::exception &) {
             return {-100, error_code_and_msg[-100]};
+        }
+        if (audio_links.empty()) {
+            return {-3, error_code_and_msg[-3]};
         }
 
         // download audio
         std::string savePath = baseSavePath + "bilibili_" + bvid + "_" + std::to_string(cid) + ".m4s";
-        auto savePathReal = collectAndCache(savePath, VideoPlatform::BILIBILI, audio_link);
-        if (!savePathReal.has_value()) {
-            return {-4, error_code_and_msg[-4]};
+        for (const auto &audio_link : audio_links) {
+            auto savePathReal = collectAndCache(savePath, VideoPlatform::BILIBILI, audio_link);
+            if (savePathReal.has_value()) {
+                return {0, "success", title, duration, savePathReal.value(), bvid, std::to_string(cid)};
+            }
         }
-        return {0, "success", title, duration, savePathReal.value(), bvid, std::to_string(cid)};
+        return {-4, error_code_and_msg[-4]};
     }
 
     std::optional<std::string> FetchManager::collectAndCache(const std::string &filename,
@@ -305,6 +321,8 @@ namespace StreamFetch {
                         {"User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
                                        " (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"},
                         {"Referer", "https://www.bilibili.com/"},
+                        // The bilivideo.com CDN rejects non-range requests with HTTP 567.
+                        {"Range", "bytes=0-"},
                     },
                     cpr::WriteCallback(
                         [&fout](std::string_view data, intptr_t _) {
@@ -323,7 +341,9 @@ namespace StreamFetch {
                     return {};
                 }
                 // check status code
-                if (download_response.status_code != 200) {
+                if (download_response.status_code != 200 && download_response.status_code != 206) {
+                    spdlog::warn("Bilibili audio download failed with status {} for {}",
+                        download_response.status_code, url);
                     fout.close();
                     std::filesystem::remove(filename);
                     return {};
