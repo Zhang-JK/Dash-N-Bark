@@ -115,6 +115,9 @@ jobs:
               rm deploy.zip
               mkdir -p logs
               chmod +x scripts/watchdog.sh
+              # Start again after a host reboot. Not fatal: the bot should
+              # still come up now even if this fails.
+              ./scripts/watchdog.sh --install-autostart < /dev/null || echo "WARNING: autostart not installed"
               nohup ./scripts/watchdog.sh > "logs/watchdog_$(date +%Y%m%d_%H%M%S).log" 2>&1 &
               disown
               echo "Deployment complete."

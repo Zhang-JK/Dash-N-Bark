@@ -46,6 +46,17 @@ Drop a `config.json` next to the binary (see `testdata/config.json` for the sche
 
 In Debug builds the working directory defaults to `../testdata/`.
 
+### Start at boot
+
+On a deployed host (`bin/`, `lib/` and `scripts/` in one directory), `scripts/watchdog.sh` runs the bot and restarts it if it exits or hangs. To also start it whenever the machine boots, without anyone logging in:
+
+```bash
+./scripts/watchdog.sh --install-autostart   # adds an @reboot line to your crontab
+./scripts/watchdog.sh --remove-autostart    # removes it
+```
+
+This needs `cron`, but not root. The CI deploy runs `--install-autostart` on every deploy, so to turn autostart off for good, remove that line from `.github/workflows/ci.yml` as well. Boot-time output goes to `logs/watchdog_<timestamp>.log`.
+
 ## Tracing
 
 Coroutine and scope timings can be emitted at compile time:
